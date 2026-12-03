@@ -12,4 +12,3 @@ default['cinc-server']['user'] = 'cinc'
 # flags
 default['cinc-server']['installed'] = false
 default['cinc-server']['datastore_configured'] = false
-default['cinc-server']['registered'] = false
