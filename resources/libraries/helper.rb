@@ -18,25 +18,34 @@ module CincServer
       `systemctl is-enabled #{unit} 2>/dev/null`.strip == 'enabled'
     end
 
-    # true if this node is the chef-server primary. Installations made before the mark existed get
-    # it here: the primary is the node running erchef, or the one holding the admin key created by
-    # `cinc-server-ctl user-create` in rb_configure_leader.sh (the others never got to set it up).
-    # Nothing in this check depends on the chef server, its search or other nodes
-    def chef_server_primary?
-      return true if ::File.exist?(PRIMARY_MARK)
+    # Role of this node: :primary, :secondary or :unknown. Nothing in this check depends on the
+    # chef server, its search or other nodes.
+    # Installations made before the mark existed get it here, in the node running erchef. A node
+    # without the mark and with erchef stopped is :unknown, not :secondary, if it shows that it is
+    # or was a chef server (opscode-erchef enabled, or the admin key created by
+    # `cinc-server-ctl user-create`): it can be the primary with erchef restarting, or an old
+    # chef server. Nothing is changed in an :unknown node, someone has to decide
+    def chef_server_role
+      return :primary if ::File.exist?(PRIMARY_MARK)
+
+      if unit_active?('opscode-erchef')
+        ::File.write(PRIMARY_MARK, "#{node.name}\n")
+        ::File.chmod(0o644, PRIMARY_MARK)
+        Chef::Log.warn("#{PRIMARY_MARK} created: opscode-erchef is running in this node, " \
+                       'so it is the chef-server primary')
+        return :primary
+      end
 
       admin_key = "#{node['cinc-server']['config_dir']}/admin.pem"
-      reason = if unit_active?('opscode-erchef')
-                 'opscode-erchef is running in this node'
-               elsif ::File.exist?(admin_key)
-                 "#{admin_key} exists in this node"
-               end
-      return false unless reason
+      hints = []
+      hints << 'opscode-erchef is enabled' if unit_enabled?('opscode-erchef')
+      hints << "#{admin_key} exists" if ::File.exist?(admin_key)
+      return :secondary if hints.empty?
 
-      ::File.write(PRIMARY_MARK, "#{node.name}\n")
-      ::File.chmod(0o644, PRIMARY_MARK)
-      Chef::Log.warn("#{PRIMARY_MARK} created: #{reason}, so it is the chef-server primary")
-      true
+      Chef::Log.warn("chef-server role of #{node.name} unknown: no #{PRIMARY_MARK} and opscode-erchef is stopped, " \
+                     "but #{hints.join(' and ')}. Nothing is changed: create the mark if this node is the " \
+                     'chef-server primary, or stop and disable its opscode-* services if it is not')
+      :unknown
     end
 
     # Services of the cinc-server runit tree that are still linked in services_dir: [[link, up?], ...]

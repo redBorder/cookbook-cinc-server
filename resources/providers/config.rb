@@ -31,39 +31,45 @@ action :add do
     # Chef Server is still installed: the switch to Cinc is done by rb_migrate_to_cinc.sh, not here
     if ::File.directory?('/opt/opscode') && !::File.directory?(install_dir)
       Chef::Log.warn('Chef Server (/opt/opscode) is still installed. Run rb_migrate_to_cinc.sh to migrate to Cinc.')
-    elsif chef_server_primary?
-      # Installed, configured and started by rb_configure_leader.sh (systemd units opscode-*)
-      node.default['cinc-server']['installed'] = true
-      node.default['cinc-server']['datastore_configured'] = true
     else
-      # Not the primary: erchef must not run here, whatever the chef-server service says. This
-      # node is never installed, reconfigured nor started from here (a `reconfigure` creates
-      # secrets of its own and starts the services under runit)
-      running = chef_server_units.select { |unit| unit_active?(unit) }
-      unless running.empty?
-        Chef::Log.error("#{running.join(', ')} running in #{node.name}, which is not the chef-server primary " \
-                        "(#{CincServer::Helpers::PRIMARY_MARK}). Only the primary must run erchef: " \
-                        'stop and disable them')
-      end
+      role = chef_server_role
 
-      chef_server_units.each do |unit|
-        service unit do
-          action :disable
-          only_if { unit_enabled?(unit) && !unit_active?(unit) }
+      if role == :primary
+        # Installed, configured and started by rb_configure_leader.sh (systemd units opscode-*)
+        node.default['cinc-server']['installed'] = true
+        node.default['cinc-server']['datastore_configured'] = true
+      elsif role == :secondary
+        # Not the primary: erchef must not run here, whatever the chef-server service says. This
+        # node is never installed, reconfigured nor started from here (a `reconfigure` creates
+        # secrets of its own and starts the services under runit)
+        running = chef_server_units.select { |unit| unit_active?(unit) }
+        unless running.empty?
+          Chef::Log.error("#{running.join(', ')} running in #{node.name}, which is not the chef-server primary " \
+                          "(#{CincServer::Helpers::PRIMARY_MARK}). Only the primary must run erchef: " \
+                          'stop and disable them')
+        end
+
+        chef_server_units.each do |unit|
+          service unit do
+            action :disable
+            only_if { unit_enabled?(unit) && !unit_active?(unit) }
+          end
         end
       end
-    end
 
-    # Unlink the services of the runit tree that are down, so that runsvdir does not start them
-    # again (after a reboot, for example) next to the systemd units. Running ones are left alone
-    runit_services.each do |path, up|
-      if up
-        Chef::Log.warn("#{path} is running under runit, not unlinked")
-        next
-      end
+      # Unlink the services of the runit tree that are down, so that runsvdir does not start them
+      # again (after a reboot, for example) next to the systemd units. Running ones are left alone
+      unless role == :unknown
+        runit_services.each do |path, up|
+          if up
+            Chef::Log.warn("#{path} is running under runit, not unlinked")
+            next
+          end
 
-      link path do
-        action :delete
+          link path do
+            action :delete
+          end
+        end
       end
     end
 
@@ -103,12 +109,13 @@ action :remove do
 end
 
 # Only the primary is published as erchef.service: a manager with chef-server enabled that is not
-# the primary is deregistered instead, so that no request is sent to it
+# the primary is deregistered instead, so that no request is sent to it. An :unknown node is left as is
 action :register do
   begin
     service_id = "erchef-#{node['hostname']}"
 
-    if chef_server_primary?
+    role = chef_server_role
+    if role == :primary
       unless consul_service_registered?(service_id)
         query = {}
         query['ID'] = service_id
@@ -125,7 +132,7 @@ action :register do
         Chef::Log.info('cinc-server services have been registered to consul')
       end
       node.normal['cinc-server']['registered'] = true
-    else
+    elsif role == :secondary
       deregister_erchef(service_id)
     end
   rescue => e
@@ -139,10 +146,11 @@ action :deregister do
 
     # The primary is the only erchef of the cluster: unpublishing it would leave every node
     # without chef server, so it is kept even if chef-server is disabled in it
-    if chef_server_primary?
+    role = chef_server_role
+    if role == :primary
       Chef::Log.warn("chef-server is disabled in #{node.name}, but it is the chef-server primary: " \
                      'erchef is kept registered')
-    else
+    elsif role == :secondary
       deregister_erchef(service_id)
     end
   rescue => e
