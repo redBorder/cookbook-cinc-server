@@ -61,9 +61,5 @@ module CincServer
         [path, status.start_with?('run:')]
       end
     end
-
-    def consul_service_registered?(service_id)
-      system("curl -sf -o /dev/null http://localhost:8500/v1/agent/service/#{service_id}")
-    end
   end
 end
