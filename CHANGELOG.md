@@ -1,6 +1,14 @@
 cookbook-cinc-server CHANGELOG
 ===============
 
+## 2.1.0
+
+  - Miguel Negrón
+    - [b1e035a] Merge pull request #6 from redBorder/improvement/opensearch_heap_from_memory
+  - manegron
+    - [b1e035a] Merge pull request #6 from redBorder/improvement/opensearch_heap_from_memory
+    - [302fd4a] Size the heap of the Chef server OpenSearch from its memory
+
 ## 2.0.0
 
   - Miguel Negrón
