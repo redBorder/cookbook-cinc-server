@@ -1,6 +1,13 @@
 cookbook-cinc-server CHANGELOG
 ===============
 
+## 2.1.1
+
+  - Miguel Negrón
+    - [48a9f8b] Merge pull request #7 from redBorder/feature/sbom
+  - manegron
+    - [48a9f8b] Generate the SBOM and the vulnerability report of each release
+
 ## 2.1.0
 
   - Miguel Negrón
