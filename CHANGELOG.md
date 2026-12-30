@@ -1,6 +1,13 @@
 cookbook-cinc-server CHANGELOG
 ===============
 
+## 2.1.2
+
+  - Miguel Negrón
+    - [d15a497] Merge pull request #8 from redBorder/improvement/#27985_pin_ci_tools
+  - manegron
+    - [923200d] Pin the CI tools and restrict the workflow token
+
 ## 2.1.1
 
   - Miguel Negrón
