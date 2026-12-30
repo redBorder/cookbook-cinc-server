@@ -1,6 +1,13 @@
 cookbook-cinc-server CHANGELOG
 ===============
 
+## 2.1.4
+
+  - Miguel Negrón
+    - [85389f7] Merge pull request #13 from redBorder/improvement/#28026_cookbook_sbom_deps
+  - manegron
+    - [a73b214] Add the cookbook dependencies and the installed packages to the SBOM
+
 ## 2.1.3
 
   - Miguel Negrón
