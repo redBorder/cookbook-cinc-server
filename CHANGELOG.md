@@ -1,6 +1,13 @@
 cookbook-cinc-server CHANGELOG
 ===============
 
+## 2.1.3
+
+  - Miguel Negrón
+    - [8b7b4d5] Merge pull request #12 from redBorder/improvement/#28023_actions_node24
+  - manegron
+    - [eb77578] Update the pinned actions to their Node 24 versions
+
 ## 2.1.2
 
   - Miguel Negrón
